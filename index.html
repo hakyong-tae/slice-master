@@ -1,0 +1,84 @@
+<!doctype html>
+<html>
+<head>
+    <meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover' />
+    <meta charset='utf-8'>
+    <base href="/2f05f3fa-ed09-41a0-b971-b57ffa82cef9/">
+    <link rel="stylesheet" type="text/css" href="styles.css">
+    <title>Slice Master</title>
+    <script>
+      // PokiSDK Mock
+      window.PokiSDK = {
+        init: () => Promise.resolve(),
+        gameLoadingStart: () => {},
+        gameLoadingFinished: () => {},
+        gameLoadingProgress: () => {},
+        gameplayStart: () => {},
+        gameplayStop: () => {},
+        commercialBreak: () => Promise.resolve(),
+        rewardedBreak: () => Promise.resolve(true),
+        shareableURL: () => Promise.resolve(''),
+        getURLParam: () => '',
+        isAdBlocked: () => false,
+        captureError: () => {},
+        setDebug: () => {},
+      };
+    </script>
+    <script src="playcanvas-stable.min.js"></script>
+    <script src="__settings__.js"></script>
+</head>
+<body>
+    <script src="__modules__.js"></script>
+    <script src="__start__.js"></script>
+    <script src="__loading__.js"></script>
+    <script>
+      // Wait for __start__.js to create the PC app & device, then drive the full startup sequence
+      (function waitAndStart() {
+        var timer = setInterval(function() {
+          if (!window._pcAppReady) return;
+          clearInterval(timer);
+
+          var app = (typeof pc !== 'undefined' && pc.app) || window.app;
+          console.log('[startup] _pcAppReady, loading modules...');
+
+          function doStart() {
+            console.log('[startup] configure...');
+            app.configure('config.json', function(err) {
+              if (err) { console.error('[startup] configure error:', err); return; }
+              console.log('[startup] loadScene...');
+              app.scenes.loadScene(window.SCENE_PATH, function(err2) {
+                if (err2) { console.error('[startup] scene error:', err2); return; }
+                console.log('[startup] start...');
+                app.start();
+                app.timeScale = 0.7; // 게임 속도 조절 (1.0 = 기본, 낮을수록 느림)
+                // Wire system update handlers onto app.systems event bus
+                // Deferred via setTimeout so this runs AFTER app.start()'s synchronous
+                // initialize events (which would otherwise clear these registrations)
+                setTimeout(function() {
+                  var sys = app.systems;
+                  var sysKeys = Object.keys(sys).filter(function(k) {
+                    return sys[k] && typeof sys[k] === 'object' && k !== '_callbacks' && k !== '_callbackActive';
+                  });
+                  sysKeys.forEach(function(k) {
+                    var s = sys[k];
+                    if (typeof s._onUpdate === 'function') sys.on('update', s._onUpdate, s);
+                    if (typeof s._onPostUpdate === 'function') sys.on('postUpdate', s._onPostUpdate, s);
+                    if (typeof s._onAnimationUpdate === 'function') sys.on('animationUpdate', s._onAnimationUpdate, s);
+                  });
+                  console.log('[startup] system update handlers registered');
+                }, 0);
+                // Game.initialize() will call PokiSDK.init().then(initializeGamePoki) automatically
+              });
+            });
+          }
+
+          if (window.PRELOAD_MODULES && window.PRELOAD_MODULES.length) {
+            loadModules(window.PRELOAD_MODULES, window.ASSET_PREFIX, doStart);
+          } else {
+            doStart();
+          }
+        }, 100);
+      })();
+    </script>
+</body>
+</html>
